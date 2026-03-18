@@ -1,0 +1,65 @@
+.overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000; padding: 20px;
+    animation: fadeIn 0.15s ease;
+  }
+  
+  .modal {
+    background: var(--bg-surface);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: var(--radius-xl);
+    padding: 36px 32px 28px;
+    width: 100%; max-width: 380px;
+    text-align: center;
+    box-shadow: var(--shadow-lg), 0 0 40px rgba(239,68,68,0.12);
+    animation: scaleIn 0.2s ease;
+  }
+  
+  .iconWrap {
+    width: 56px; height: 56px;
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.25);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 18px;
+  }
+  .icon { font-size: 22px; color: #ef4444; }
+  
+  .title {
+    font-family: var(--font-display);
+    font-size: 18px; font-weight: 700;
+    color: var(--text-primary); margin-bottom: 10px;
+  }
+  
+  .body {
+    font-size: 14px; color: var(--text-secondary);
+    line-height: 1.6; margin-bottom: 28px;
+  }
+  .body strong { color: var(--text-primary); }
+  
+  .footer { display: flex; gap: 10px; justify-content: center; }
+  
+  .cancelBtn {
+    padding: 10px 22px;
+    background: none; border: 1px solid var(--border-default);
+    border-radius: var(--radius-md); color: var(--text-secondary);
+    font-size: 13px; transition: all var(--transition);
+  }
+  .cancelBtn:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
+  
+  .deleteBtn {
+    padding: 10px 22px;
+    background: #ef4444; border: none;
+    border-radius: var(--radius-md); color: white;
+    font-size: 13px; font-weight: 600; font-family: var(--font-display);
+    transition: all var(--transition); min-width: 100px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .deleteBtn:hover:not(:disabled) {
+    background: #dc2626;
+    box-shadow: 0 4px 14px rgba(239,68,68,0.35);
+  }
+  .deleteBtn:disabled { opacity: 0.6; cursor: not-allowed; }

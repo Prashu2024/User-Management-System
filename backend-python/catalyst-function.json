@@ -1,0 +1,20 @@
+# catalyst-function.json
+# ─────────────────────────────────────────────────────────────────
+# Zoho Catalyst Python function configuration.
+# Place this file in the backend-python/ folder.
+# The Catalyst CLI reads this when deploying Python functions.
+# ─────────────────────────────────────────────────────────────────
+{
+  "functionName": "ums-api",
+  "description":  "UMS SaaS — FastAPI backend (Python 3.11)",
+  "runtime":      "python3.11",
+  "entryPoint":   "app.main",
+  "handler":      "handler",
+  "memory":       256,
+  "timeout":      30,
+  "type":         "Advanced IO",
+  "urlPattern":   "/api/v1/*",
+  "environment": {
+    "COMMENT": "Set real values in Catalyst Console → Functions → Environment Variables"
+  }
+}

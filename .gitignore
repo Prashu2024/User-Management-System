@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+frontend/dist/
+frontend/build/
+
+# Environment — NEVER commit secrets
+.env
+.env.local
+.env.*.local
+*.env
+.venv/
+backend-python/venv/
+
+# Catalyst CLI
+.catalyst/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.swp
+*.swo
+
+# Test coverage
+coverage/
+.nyc_output/

@@ -1,0 +1,39 @@
+.wrap {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 4px 0;
+  }
+  
+  .btn {
+    padding: 7px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: 13px;
+    transition: all var(--transition);
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  
+  .pages { display: flex; align-items: center; gap: 4px; }
+  
+  .page {
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: 13px;
+    transition: all var(--transition);
+  }
+  .page:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+  
+  .page.active {
+    background: var(--accent-glow);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    font-weight: 600;
+  }
+  
+  .ellipsis { color: var(--text-muted); padding: 0 4px; font-size: 14px; }
