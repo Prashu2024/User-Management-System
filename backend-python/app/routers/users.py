@@ -18,7 +18,7 @@ from app.services import catalyst_db as db
 from app.middleware.auth import require_permission
 
 router  = APIRouter(prefix="/users", tags=["Users"])
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_ctx = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
 @router.get("", response_model=UserListResponse)

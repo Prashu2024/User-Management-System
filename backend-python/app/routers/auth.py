@@ -11,6 +11,9 @@ Authentication endpoints:
 """
 
 import json
+import logging
+
+import httpx
 from fastapi import APIRouter, HTTPException, status, Depends
 from passlib.context import CryptContext
 
@@ -26,14 +29,15 @@ from app.services.jwt_service import (
 from app.middleware.auth import require_auth
 
 router  = APIRouter(prefix="/auth", tags=["Authentication"])
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_ctx = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+logger = logging.getLogger(__name__)
 
 
 # ── POST /auth/login ──────────────────────────────────────────────
 
 @router.post("/login", response_model=AuthResponse)
 async def login(body: LoginRequest):
-    all_users = await db.get_all_rows("Users")
+    all_users = await db.get_all_users()
 
     user_row = next(
         (u for u in all_users if u.get("Email", "").lower() == body.email.lower()),
@@ -79,62 +83,94 @@ async def login(body: LoginRequest):
 @router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=AuthResponse)
 async def signup(body: SignupRequest):
     # ── 1. Duplicate email check ──────────────────────────────────
-    all_users = await db.get_all_rows("Users")
+    all_users = await db.get_all_users()
     if any(u.get("Email", "").lower() == body.email.lower() for u in all_users):
         raise HTTPException(status.HTTP_409_CONFLICT,
                             detail={"message": "Email already registered"})
 
-    # ── 2. Create Organisation ────────────────────────────────────
-    org_row = await db.insert_row("Organizations", {
-        "Name":     body.org_name,
-        "Plan":     "free",
-        "IsActive": True,
-    })
+    # ── 2. Create Organisation ────────────────────────────
+    try:
+        org_row = await db.insert_row("Organizations", {
+            "Name": body.org_name,
+            "Plan": "free",
+            "IsActive": True,
+        })
+    except Exception as e:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            detail={"message": f"Organization creation failed: {str(e)}"})
 
-    # insert_row returns the created row dict — ROWID is inside it
+    # Get ROWID from created organization
     org_id = str(org_row.get("ROWID") or org_row.get("rowid") or "")
     if not org_id:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
                             detail={"message": "Failed to create organisation — no ROWID returned"})
 
     # ── 3. Seed roles for the new org ─────────────────────────────
-    role_permissions = {
-        "admin":   ["create_user", "update_user", "delete_user",
-                    "view_users", "manage_org", "view_audit", "update_own"],
-        "manager": ["view_users", "update_user", "update_own"],
-        "user":    ["update_own"],
-    }
+    try:
+        role_permissions = {
+            "admin":   ["create_user", "update_user", "delete_user",
+                        "view_users", "manage_org", "view_audit", "update_own"],
+            "manager": ["view_users", "update_user", "update_own"],
+            "user":    ["update_own"],
+        }
 
-    admin_role_id = None
-    for role_name, perms in role_permissions.items():
-        row = await db.insert_row("Roles", {
-            "Name":        role_name,
-            "OrgID":       org_id,
-            "Permissions": json.dumps(perms),
-        })
-        if role_name == "admin":
-            admin_role_id = str(row.get("ROWID") or row.get("rowid") or "")
+        admin_role_id = None
+        for role_name, perms in role_permissions.items():
+            try:
+                row = await db.insert_row("Roles", {
+                    "Name": role_name,
+                    "OrgID": org_id,
+                    "Permissions": json.dumps(perms),
+                })
+            except httpx.HTTPStatusError as exc:
+                response = exc.response
+                payload = {}
+                try:
+                    payload = response.json()
+                except ValueError:
+                    pass
 
-    if not admin_role_id:
+                message = payload.get("data", {}).get("message", "")
+                is_duplicate_org = (
+                    response.status_code == status.HTTP_409_CONFLICT
+                    and "Duplicate value for OrgID" in message
+                )
+                if role_name != "admin" and is_duplicate_org:
+                    logger.warning(
+                        "Skipping seed role '%s' for org %s because Roles.OrgID is unique in Catalyst",
+                        role_name,
+                        org_id,
+                    )
+                    continue
+                raise
+
+            if role_name == "admin":
+                admin_role_id = str(row.get("ROWID") or row.get("rowid") or "")
+
+        if not admin_role_id:
+            raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                                detail={"message": "Failed to create admin role — no ROWID returned"})
+
+    except Exception as e:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
-                            detail={"message": "Failed to create admin role — no ROWID returned"})
+                            detail={"message": f"Role creation failed: {str(e)}"})
 
     # ── 4. Create first admin user ────────────────────────────────
-    hashed_pw = pwd_ctx.hash(body.password)
-    user_row  = await db.insert_row("Users", {
-        "Name":         body.name,
-        "Email":        body.email.lower(),
-        "PasswordHash": hashed_pw,
-        "Phone":        "",
-        "OrgID":        org_id,
-        "RoleID":       admin_role_id,
-        "IsActive":     True,
-    })
+    try:
+        user_row = await db.insert_row("Users", {
+            "Name": body.name,
+            "Email": body.email.lower(),
+            "PasswordHash": pwd_ctx.hash(body.password),
+            "OrgID": org_id,
+            "RoleID": admin_role_id,
+            "IsActive": True,
+        })
+    except Exception as e:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            detail={"message": f"User creation failed: {str(e)}"})
 
     user = db.sanitize_user(user_row)
-    # Re-fetch org to get full row (insert_row may return partial data)
-    org_full = await db.get_row("Organizations", org_id) or org_row
-    org      = db.sanitize_org(org_full)
+    org = db.sanitize_org(org_row)
 
     access  = create_access_token(user["id"], org["id"], "admin")
     refresh = create_refresh_token(user["id"], org["id"], "admin")
